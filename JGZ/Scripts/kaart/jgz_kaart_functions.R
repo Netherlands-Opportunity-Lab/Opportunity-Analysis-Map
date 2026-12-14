@@ -202,8 +202,11 @@ kaart_run_cohorts <- function(cohorts, outcomes_by_cohort, orgs, region_types, g
 # ("0. no estimate", "1. fewer than 11 obs", "2. est*n < 10", "3. (1-est)*n < 10",
 # "4. est == 0"), separated by "; " (27-11-2026; before, only the first rule
 # that applied). Rule 5 there (fewer than 3 schools) has no JGZ equivalent.
+# Since 14-12-2026, rules 2 and 3 only for the means (income_group 'all'); a
+# regression (Low/Mid/High) gets code 8 when its mean fails 2 or 3.
 # Suppressed cells get est, lwr, upr and n = NA; n is rounded to tens.
 kaart_disclosure <- function(res, min_n_mean = 11, min_n_regression = 12, min_count = 10, round_n = 10) {
   kaart_suppress(res, regression = res$income_group != "all", min_n_mean = min_n_mean,
-                 min_n_regression = min_n_regression, min_count = min_count, round_n = round_n)
+                 min_n_regression = min_n_regression, min_count = min_count, round_n = round_n,
+                 group_col = "income_group")
 }

@@ -78,9 +78,10 @@ default:
     kaart_conf_level: 0.95
     # CBS output rules, as in the national post-processing
     # (src/income_parents/*_05_post_process_income.R): N >= 11 for a mean,
-    # N >= 12 for a regression (degrees of freedom), binary outcomes
-    # est * N >= 10 and (1 - est) * N >= 10, no continuous estimate of exactly
-    # 0, N rounded to tens.
+    # N >= 12 for a regression (degrees of freedom), binary means
+    # est * N >= 10 and (1 - est) * N >= 10 (a regression gets code 8 when its
+    # mean fails these; 14-12-2026), no continuous estimate of exactly 0, N
+    # rounded to tens.
     kaart_min_n_mean: 11
     kaart_min_n_regression: 12
     kaart_min_count: 10

@@ -102,7 +102,7 @@ test_that("kaart_disclosure applies the national CBS rules and keeps every reaso
                     lwr = 0, upr = 1, stringsAsFactors = FALSE)
   out <- kaart_disclosure(res)
   expect_equal(out$reason_of_na, c("1. fewer than 11 obs; 2. est*n < 10; 3. (1-est)*n < 10",
-                                   "1. fewer than 12 obs; 2. est*n < 10; 3. (1-est)*n < 10",
+                                   "1. fewer than 12 obs",   # a regression: no rules 2/3 (14-12-2026)
                                    "2. est*n < 10", "4. est == 0", NA, NA))
   expect_true(all(is.na(out$est[1:4])) && all(is.na(out$n[1:4])))
   expect_equal(out$n[5:6], c(50L, 100L))

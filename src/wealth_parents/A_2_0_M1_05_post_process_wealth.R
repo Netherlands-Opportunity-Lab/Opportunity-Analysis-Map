@@ -25,9 +25,11 @@ expectation_grid <- read_rds(file.path(output_dir, "expectation_grid.rds"))
 #   0. no estimate (the regression gave none)
 #   1. fewer than 11 obs (wealth_group 'all', a mean) or 12 obs (Low/Mid/High, a
 #      regression: one more degree of freedom)
-#   2. est*n < 10 and 3. (1-est)*n < 10 (binary outcomes)
+#   2. est*n < 10 and 3. (1-est)*n < 10 (binary outcomes, means ('all') only;
+#      a regression is covered by the degrees-of-freedom rule, code 1)
 #   4. est == 0 (continuous outcomes, not the _class_ and _neighborhood_ ones)
 #   5. n of school < 3 (_class_ outcomes in the PC4 areas below)
+#   8. Low/Mid/High of a cell whose mean ('all') fails 2 or 3 (14-12-2026)
 # Suppressed cells: est, lwr, upr and n NA. n is rounded to tens.
 source(file.path("src", "lib", "suppression_functions.R"))
 
@@ -37,7 +39,8 @@ postcodes <- c("9021", "8843", "4529", "9163")
 expectation_grid <- kaart_suppress(expectation_grid,
                                    regression = expectation_grid$wealth_group != 'all',
                                    min_n_mean = 11, min_n_regression = 12, min_count = 10,
-                                   school_postcodes = postcodes, round_n = 10)
+                                   school_postcodes = postcodes, round_n = 10,
+                                   group_col = "wealth_group")
 
 print(table(expectation_grid$reason_of_na, useNA = "ifany"))
 

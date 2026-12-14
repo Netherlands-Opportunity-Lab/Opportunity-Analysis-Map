@@ -58,13 +58,13 @@ Since 27-11-2026 every results table has the column `reason_of_na`: **all** the 
 | `0. no estimate` | the model gave no estimate (Map) |
 | `0. not computed: fewer than 50 obs in the subgroup` | the subgroup is too small for a mean (Gap, Intragenerational) |
 | `1. fewer than k obs` | N below the minimum per cell (50 in Gap and Intragenerational; 11 for a mean and 12 for a regression in Map) |
-| `2. est*n < 10` | binary outcome: too few cases |
-| `3. (1-est)*n < 10` | binary outcome: too few non-cases |
+| `2. est*n < 10` | binary outcome: too few cases (means only; not for a Map regression, which needs N ≥ 12 for 10 degrees of freedom) |
+| `3. (1-est)*n < 10` | binary outcome: too few non-cases (means only, as code 2) |
 | `4. est == 0` | continuous estimate of exactly 0 (Map) |
 | `5. n of school < 3` | PC4 area with fewer than 3 schools (Map, `_class_` outcomes) |
-| `6. sd == 0` | no variation in the outcome (Intragenerational) |
+| `6. sd == 0` | no variation in the outcome (Gap, JGZ kloof, Intragenerational) |
 | `7. fewer than 3 non-zero x values` | (Intragenerational) |
-| `8. other cell of the gradient or group suppressed` | complementary suppression: a gradient (all bins) or group (all categories) is published whole or not at all |
+| `8. other cell of the gradient or group suppressed` | complementary suppression: a gradient (all bins) or group (all categories) is published whole or not at all; in Map also a regression cell (Low/Mid/High) whose mean ('all') fails 2 or 3 |
 
 In Map the rules are applied in `05_post_process` (national kaart) and in `JGZ/Scripts/kaart/jgz_kaart_functions.R` (`kaart_disclosure()`, JGZ kaart, including the bereik outcomes), both with `kaart_suppress()`. A cell with one reason has the same text as before 27-11-2026; before, only the first rule that applied was recorded, rule 5 overwrote an earlier reason, and a cell without an estimate kept its `n` without a reason (now `0. no estimate`, `n` NA). Suppressed cells have `est`, `lwr`, `upr` and `n` NA; `n` is rounded to tens.
 

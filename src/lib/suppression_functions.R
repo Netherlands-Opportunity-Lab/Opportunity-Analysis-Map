@@ -3,7 +3,7 @@
 #
 # The SAME file is in Opportunity-Analysis-Gap, Opportunity-Analysis-Intragenerational
 # and Opportunity-Analysis-Map (src/lib/suppression_functions.R). Change it in all
-# three. Version: 2026-11-27.
+# three. Version: 2026-12-14.
 #
 # Every results table gets the column reason_of_na: ALL the reasons why a cell is
 # not published, ordered by code and separated by "; ", or NA when the cell is
@@ -15,15 +15,28 @@
 #   0. not computed: fewer than k obs in the subgroup
 #                                         the subgroup is too small to compute the mean (Gap, Intragenerational)
 #   1. fewer than k obs                   N below the minimum per cell
-#   2. est*n < k                          binary outcome: too few cases
-#   3. (1-est)*n < k                      binary outcome: too few non-cases
+#   2. est*n < k                          binary outcome: too few cases (means only, not Map regressions)
+#   3. (1-est)*n < k                      binary outcome: too few non-cases (means only, not Map regressions)
 #   4. est == 0                           continuous estimate of exactly 0 (Map; not for _class_ and _neighborhood_ outcomes)
 #   5. n of school < 3                    PC4 areas with fewer than 3 schools (Map, _class_ outcomes)
-#   6. sd == 0                            no variation in the outcome (Intragenerational)
+#   6. sd == 0                            no variation in the outcome (Gap, JGZ kloof, Intragenerational)
 #   7. fewer than k non-zero x values     (Intragenerational)
 #   8. other cell of the gradient or group suppressed
 #                                         complementary suppression: a gradient (all its bins)
-#                                         or a group (all its categories) is published whole or not at all
+#                                         or a group (all its categories) is published whole or not at all;
+#                                         Map: a regression cell (Low/Mid/High) whose mean ('all') fails 2 or 3
+#
+# Decisions of 14-12-2026 (Nils, after discussing with Bastian; see
+# Suppressiecodes_reason_of_na.md on SharePoint):
+#   - Codes 2/3 apply to means only (Gap, Intragenerational, Map 'all' and Map by
+#     parental education). For a Map regression cell est is a prediction from a line,
+#     so est*n is no count; there the CBS degrees-of-freedom rule applies instead
+#     (at least 10 degrees of freedom: n >= 12 with intercept + slope, code 1).
+#   - A Map regression cell is suppressed (code 8) when the mean ('all') of the same
+#     cell fails 2 or 3: an OLS line passes through (mean x, mean y), so the Mid
+#     prediction would otherwise come close to the suppressed mean.
+#   - Code 6 (sd == 0) also in Gap and the JGZ kloof.
+#   - Code 5 is not relevant to the current export (no _class_ outcomes in Map).
 #
 # Base R only (runs on data.frames, tibbles and tidytables, in and outside the RA).
 #-------------------------------------------------------------------------------
@@ -134,7 +147,9 @@ gradient_reasons <- function(N, mean, min_n, min_count, sd = NULL, n_nonzero = N
 # Reasons for every cell of a kansenkaart estimate table (columns n, est,
 # binary, outcome; region_type and region_id for rule 5). `regression`: TRUE for
 # cells estimated with a regression (Low/Mid/High), which need min_n_regression
-# observations (one more degree of freedom); FALSE for means (min_n_mean).
+# observations (CBS: at least 10 degrees of freedom, intercept + slope); FALSE for
+# means (min_n_mean). Rules 2 and 3 only apply to means: for a regression est*n
+# is not a number of people.
 kaart_reasons <- function(data, regression, min_n_mean = 11, min_n_regression = 12, min_count = 10,
                           school_postcodes = NULL) {
   n <- data$n
@@ -147,8 +162,8 @@ kaart_reasons <- function(data, regression, min_n_mean = 11, min_n_regression = 
   reason <- rep(NA_character_, length(n))
   reason <- add_reason(reason, is.na(est), REASON_NO_ESTIMATE)
   reason <- add_reason(reason, n < min_n, reason_few_obs(min_n))
-  reason <- add_reason(reason, binary & est * n < min_count, reason_few_cases(min_count))
-  reason <- add_reason(reason, binary & (1 - est) * n < min_count, reason_few_noncases(min_count))
+  reason <- add_reason(reason, !regression & binary & est * n < min_count, reason_few_cases(min_count))
+  reason <- add_reason(reason, !regression & binary & (1 - est) * n < min_count, reason_few_noncases(min_count))
   reason <- add_reason(reason, !binary & est == 0 & !grepl("_class_|_neighborhood_", outcome), REASON_EST_ZERO)
   if (length(school_postcodes) > 0) {
     reason <- add_reason(reason, grepl("_class_", outcome) & as.character(data$region_type) == "postcode4" &
@@ -157,12 +172,32 @@ kaart_reasons <- function(data, regression, min_n_mean = 11, min_n_regression = 
   reason
 }
 
+# Complementary suppression between a mean and its regressions (Map): a
+# regression cell that is still published gets code 8 when the mean cell of the
+# same outcome x area x subgroup (the row with regression FALSE and the same
+# values in every column except `group_col` and the statistics) fails rule 2 or 3.
+# Returns the reasons.
+add_mean_regression_link <- function(data, reason, regression, group_col) {
+  if (!any(regression) || all(regression)) return(reason)
+  stat <- c(group_col, "n", "est", "lwr", "upr", "reason_of_na")
+  keys <- setdiff(names(data), stat)
+  key <- do.call(paste, c(lapply(as.data.frame(data)[keys], as.character), sep = "\r"))
+  failed <- !regression & !is.na(reason) & grepl("(^|; )[23]\\. ", reason)
+  reason <- add_reason(reason, regression & is.na(reason) & key %in% key[failed], REASON_COMPLEMENTARY)
+  reason
+}
+
 # Apply the kansenkaart rules: reason_of_na with all reasons, est, lwr, upr and
-# n set to NA in suppressed cells, n rounded to `round_n`.
+# n set to NA in suppressed cells, n rounded to `round_n`. `group_col`: the
+# column that tells the mean ('all') from the regressions (income_group,
+# wealth_group); give it to link the regressions to their mean (see
+# add_mean_regression_link()).
 kaart_suppress <- function(data, regression, min_n_mean = 11, min_n_regression = 12, min_count = 10,
-                           school_postcodes = NULL, round_n = 10) {
+                           school_postcodes = NULL, round_n = 10, group_col = NULL) {
+  regression <- rep_len(regression %in% TRUE, nrow(data))
   reason <- kaart_reasons(data, regression, min_n_mean = min_n_mean, min_n_regression = min_n_regression,
                           min_count = min_count, school_postcodes = school_postcodes)
+  if (!is.null(group_col)) reason <- add_mean_regression_link(data, reason, regression, group_col)
   data <- suppress_cells(data, reason, c("est", "lwr", "upr", "n"))
   data$n <- as.integer(round(data$n / round_n) * round_n)
   data
